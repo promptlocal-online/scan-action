@@ -1,0 +1,95 @@
+# promptlocal — sken konfigurace AI agentů v GitHub Actions.
+# Obsah složky je připravený pro samostatný veřejný repozitář promptlocal-online/scan-action (action.yml v kořeni).
+# Verze v `version` se drží stejná jako packages/promptlocal-agent/package.json (hlídá test balíčku).
+name: "promptlocal agent scan"
+description: "Scan AI agent configuration (CLAUDE.md, AGENTS.md, .cursor/rules, .claude/settings.json, .mcp.json…) locally on the runner. Files never leave the runner."
+author: "promptlocal"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  path:
+    description: "Folder or file to scan, relative to the repository root."
+    required: false
+    default: "."
+  fail-on:
+    description: "Fail the job when a finding has this severity or higher: critical, high, medium, low or none."
+    required: false
+    default: "high"
+  sarif-file:
+    description: "Where to write the SARIF 2.1.0 report."
+    required: false
+    default: "promptlocal-agent.sarif"
+  upload-sarif:
+    description: "Upload the SARIF report to GitHub code scanning (needs permissions: security-events: write)."
+    required: false
+    default: "true"
+  lang:
+    description: "Language of findings: en or cs."
+    required: false
+    default: "en"
+  version:
+    description: "Version of the promptlocal-agent npm package."
+    required: false
+    default: "0.2.0"
+  node-version:
+    description: "Node.js version for the scan (18 or newer)."
+    required: false
+    default: "20"
+
+outputs:
+  exit-code:
+    description: "Exit code of the scan: 0 OK, 1 findings at or above fail-on, 2 error."
+    value: ${{ steps.scan.outputs.exit-code }}
+  sarif-file:
+    description: "Path of the SARIF report."
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Scan AI agent configuration
+      id: scan
+      shell: bash
+      env:
+        PL_VERZE: ${{ inputs.version }}
+        PL_CESTA: ${{ inputs.path }}
+        PL_FAIL_ON: ${{ inputs.fail-on }}
+        PL_SARIF: ${{ inputs.sarif-file }}
+        PL_LANG: ${{ inputs.lang }}
+      run: |
+        if ! [[ "$PL_VERZE" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error::promptlocal: version must be an exact version such as 0.2.0, not '$PL_VERZE'"
+          echo "exit-code=2" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        set +e
+        npx --yes "promptlocal-agent@${PL_VERZE}" scan "$PL_CESTA" --sarif "$PL_SARIF" --fail-on "$PL_FAIL_ON" --lang "$PL_LANG"
+        kod=$?
+        set -e
+        echo "exit-code=$kod" >> "$GITHUB_OUTPUT"
+
+    - name: Upload SARIF to code scanning
+      if: ${{ inputs.upload-sarif == 'true' && steps.scan.outputs.exit-code != '2' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: promptlocal-agent-scan
+
+    - name: Result
+      shell: bash
+      env:
+        PL_KOD: ${{ steps.scan.outputs.exit-code }}
+        PL_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        case "$PL_KOD" in
+          0) echo "promptlocal: OK" ;;
+          1) echo "::error::promptlocal: AI agent configuration has findings at or above '$PL_FAIL_ON'. Full report: https://app.promptlocal.online/sken"; exit 1 ;;
+          *) echo "::error::promptlocal: the scan failed (exit code ${PL_KOD:-unknown})"; exit 2 ;;
+        esac
