@@ -40,7 +40,7 @@ Bez akce, jen příkazem (stejný výsledek):
 ```yaml
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: npx --yes promptlocal-agent@0.2.0 scan . --sarif promptlocal-agent.sarif --fail-on high
+      - run: npx --yes promptlocal-agent@0.3.0 scan . --sarif promptlocal-agent.sarif --fail-on high
       - uses: github/codeql-action/upload-sarif@v3
         if: always()
         with: { sarif_file: promptlocal-agent.sarif, category: promptlocal-agent-scan }
@@ -55,7 +55,7 @@ Bez akce, jen příkazem (stejný výsledek):
 | `sarif-file` | `promptlocal-agent.sarif` | Kam uložit SARIF 2.1.0. |
 | `upload-sarif` | `true` | Nahrát SARIF do code scanning (potřebuje `security-events: write`). |
 | `lang` | `en` | Jazyk nálezů: `en` nebo `cs`. |
-| `version` | `0.2.0` | Verze balíčku `promptlocal-agent` z npm (přesná verze). |
+| `version` | `0.3.0` | Verze balíčku `promptlocal-agent` z npm (přesná verze). |
 | `node-version` | `20` | Node.js pro sken (18 a novější). |
 
 Výstupy: `exit-code` (0 v pořádku, 1 nález od `fail-on` výš, 2 chyba) a `sarif-file`.
@@ -85,6 +85,6 @@ jobs:
 ```
 
 Inputs: `path` (`.`), `fail-on` (`high`), `sarif-file` (`promptlocal-agent.sarif`), `upload-sarif` (`true`),
-`lang` (`en` | `cs`), `version` (`0.2.0`), `node-version` (`20`). Outputs: `exit-code`, `sarif-file`.
+`lang` (`en` | `cs`), `version` (`0.3.0`), `node-version` (`20`). Outputs: `exit-code`, `sarif-file`.
 
 Support: info@promptlocal.online · https://promptlocal.online
